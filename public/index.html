@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="股票分析">
+  <meta name="theme-color" content="#185fa5">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <title>股票分析工具</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="core/data.js"></script>
+  <script src="core/indicators.js"></script>
+  <script src="core/analyzer.js"></script>
+  <script src="core/recommend.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>⚡ 股票分析工具</h1>
+      <p class="subtitle">基本面 → 技术面 → 主力资金 → 持仓分析 → 风控，五维框架自动分析</p>
+    </header>
+
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="输入股票名称或代码，如 贵州茅台 / 600519" autocomplete="off">
+      <div id="searchResults" class="search-results"></div>
+    </div>
+
+    <div id="recommendPanel" class="recommend-panel">
+      <div class="rec-header">
+        <span class="rec-title">📊 智能推荐</span>
+        <span class="rec-subtitle" id="recUpdateTime"></span>
+        <button class="rec-refresh" id="recRefreshBtn" onclick="loadRecommendations()" title="刷新推荐">🔄</button>
+      </div>
+      <div id="recContent" class="rec-content">
+        <div class="rec-loading">正在分析全市场优质标的...</div>
+      </div>
+    </div>
+
+    <div id="loading" class="loading" style="display:none;">
+      <div class="spinner"></div>
+      <p>正在获取数据并分析...</p>
+    </div>
+
+    <div id="error" class="error-msg" style="display:none;"></div>
+
+    <div id="report" style="display:none;">
+      <div class="stock-header">
+        <div class="stock-info">
+          <h2 id="stockName"></h2>
+          <span id="stockCode" class="stock-code"></span>
+          <span id="stockIndustry" class="stock-industry"></span>
+        </div>
+        <div class="stock-price">
+          <span id="stockPrice" class="price"></span>
+          <span id="stockChange" class="change"></span>
+        </div>
+      </div>
+
+      <div id="signalPanel" class="signal-panel">
+        <div class="sp-banner" id="spBanner">
+          <div class="spb-left">
+            <div class="spb-icon" id="spbIcon"></div>
+            <div class="spb-text">
+              <div class="spb-action" id="spbAction"></div>
+              <div class="spb-desc" id="spbDesc"></div>
+            </div>
+          </div>
+          <div class="spb-right" id="spbLocks"></div>
+        </div>
+        <div class="sp-locks">
+          <div class="sp-lock" id="lockTrend">
+            <div class="spl-icon"></div>
+            <div class="spl-info">
+              <div class="spl-name">趋势锁</div>
+              <div class="spl-sub">MA均线 + MACD</div>
+              <div class="spl-desc"></div>
+            </div>
+          </div>
+          <div class="sp-lock" id="lockCapital">
+            <div class="spl-icon"></div>
+            <div class="spl-info">
+              <div class="spl-name">资金锁</div>
+              <div class="spl-sub">主力资金流向</div>
+              <div class="spl-desc"></div>
+            </div>
+          </div>
+          <div class="sp-lock" id="lockVolume">
+            <div class="spl-icon"></div>
+            <div class="spl-info">
+              <div class="spl-name">量价锁</div>
+              <div class="spl-sub">量比 + KDJ + 位置</div>
+              <div class="spl-desc"></div>
+            </div>
+          </div>
+        </div>
+        <div class="sp-band">
+          <div class="spb-label">波段位置</div>
+          <div class="spb-track">
+            <div class="spb-stop bottom" data-pos="bottom"><span>底部</span></div>
+            <div class="spb-stop rising" data-pos="rising"><span>上升中</span></div>
+            <div class="spb-stop range" data-pos="range"><span>震荡</span></div>
+            <div class="spb-stop top" data-pos="top"><span>顶部</span></div>
+            <div class="spb-stop falling" data-pos="falling"><span>下降中</span></div>
+            <div class="spb-cursor" id="spbCursor"></div>
+          </div>
+          <div class="spb-banddesc" id="spbBandDesc"></div>
+        </div>
+      </div>
+
+      <div class="score-bar">
+        <div class="score-circle" id="scoreCircle">
+          <span id="scoreValue"></span>
+          <small>/ 10</small>
+        </div>
+        <div class="recommendation">
+          <span id="recLevel" class="rec-level"></span>
+          <p id="recDesc"></p>
+        </div>
+      </div>
+
+      <div class="metrics-row">
+        <div class="metric-card">
+          <span class="metric-label">市盈率 PE</span>
+          <span id="metricPE" class="metric-value"></span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">市净率 PB</span>
+          <span id="metricPB" class="metric-value"></span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">总市值</span>
+          <span id="metricCap" class="metric-value"></span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">量比</span>
+          <span id="metricVR" class="metric-value"></span>
+        </div>
+      </div>
+
+      <div id="buyAdvice" class="advice-plain" style="display:none;"></div>
+
+      <div class="position-input-section">
+        <h3>📋 持仓分析</h3>
+        <p style="font-size:12px;color:#888780;margin-bottom:10px;">输入你持有的数量和买入成本，告诉你该怎么操作才能赚钱</p>
+        <div class="position-input-row">
+          <div class="position-field">
+            <label>持仓数量（股）</label>
+            <input type="number" id="posVolume" placeholder="如 1000" min="0">
+          </div>
+          <div class="position-field">
+            <label>成本价（元）</label>
+            <input type="number" id="posCost" placeholder="如 25.50" min="0" step="0.01">
+          </div>
+          <button class="position-btn" id="posCalcBtn">计算分析</button>
+          <button class="position-btn clear" id="posClearBtn">清除</button>
+        </div>
+      </div>
+
+      <div id="positionResult" class="position-result">
+        <div class="position-summary" id="posSummary"></div>
+        <div class="position-advice" id="posAdvice"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">基本面分析</span>
+          <span class="section-score">得分 <span id="fundScore"></span> / 10</span>
+        </div>
+        <div id="fundItems" class="analysis-items"></div>
+        <p id="fundDesc" class="section-desc"></p>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">技术面分析</span>
+          <span class="section-score">得分 <span id="techScore"></span> / 10</span>
+        </div>
+        <div id="techItems" class="analysis-items"></div>
+        <p id="techDesc" class="section-desc"></p>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">主力资金动向</span>
+          <span class="section-score">得分 <span id="cfScore"></span> / 10</span>
+        </div>
+        <div class="info-box">
+          <details>
+            <summary>📌 这些数据都是什么意思？点开看解释</summary>
+            <div class="info-content">
+              <p><b>主力资金</b> = 超大单 + 大单的买卖差额。<span class="hl-red">正数 = 大资金在买</span>，<span class="hl-green">负数 = 大资金在卖</span>。</p>
+              <p><b>超大单</b>（单笔 &gt;100万）≈ 机构/基金在操作<br>
+                 <b>大单</b>（20~100万）≈ 大户/游资<br>
+                 <b>中单</b>（4~20万）≈ 中等散户<br>
+                 <b>小单</b>（&lt;4万）≈ 普通散户（就是我们）</p>
+              <p><b>量价背离</b> = 资金方向和股价方向不一致，是最需要警惕的信号：</p>
+              <ul>
+                <li>主力在买 + 股价在涨 = ✅ 正常，可以信</li>
+                <li>主力在卖 + 股价在跌 = ⚠️ 正常，该跑了</li>
+                <li>主力在买 + 股价在跌 = 🔄 主力可能在偷偷吸筹，值得关注</li>
+                <li>主力在卖 + 股价在涨 = 🚨 <b>最危险！</b>主力可能在偷偷跑，散户还在追高</li>
+              </ul>
+              <p><b>柱状图怎么看</b>：红柱在零线上方 = 当天主力净买入；绿柱在零线下方 = 当天主力净卖出。连续看几天趋势比看单天更准。</p>
+            </div>
+          </details>
+        </div>
+        <div id="cfItems" class="analysis-items"></div>
+        <p id="cfDesc" class="section-desc"></p>
+        <canvas id="capitalFlowChart"></canvas>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">K线走势（近60日）</span>
+        </div>
+        <canvas id="klineChart"></canvas>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">风控建议</span>
+        </div>
+        <div class="risk-grid">
+          <div class="risk-card">
+            <span class="risk-label">建议仓位</span>
+            <span id="riskPosition" class="risk-value"></span>
+          </div>
+          <div class="risk-card">
+            <span class="risk-label">止损价</span>
+            <span id="riskStopLoss" class="risk-value stop-loss"></span>
+          </div>
+          <div class="risk-card">
+            <span class="risk-label">止盈目标一</span>
+            <span id="riskTP1" class="risk-value take-profit"></span>
+          </div>
+          <div class="risk-card">
+            <span class="risk-label">止盈目标二</span>
+            <span id="riskTP2" class="risk-value take-profit"></span>
+          </div>
+          <div class="risk-card">
+            <span class="risk-label">盈亏比</span>
+            <span id="riskRR" class="risk-value"></span>
+          </div>
+        </div>
+        <p id="riskDesc" class="section-desc"></p>
+      </div>
+
+      <div class="disclaimer">
+        以上分析基于公开数据自动生成，仅供参考学习，不构成任何投资建议。股市有风险，投资需谨慎。
+      </div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
